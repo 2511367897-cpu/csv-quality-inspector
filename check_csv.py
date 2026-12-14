@@ -6,8 +6,16 @@ import sys
 from collections import defaultdict
 
 
+MAX_LINES = 10
+
+
+def remember_line(lines, line):
+    if len(lines) < MAX_LINES:
+        lines.append(line)
+
+
 def show_lines(lines):
-    shown = ', '.join(str(line) for line in lines[:10])
+    shown = ', '.join(str(line) for line in lines)
     return shown if shown else '无'
 
 
@@ -32,9 +40,13 @@ def main():
                 print('错误：CSV 文件为空，没有表头。', file=sys.stderr)
                 return 1
             missing = [0] * len(header)
-            seen_rows = {}
-            duplicates = []
-            first_values = defaultdict(list)
+            seen_rows = set()
+            duplicate_count = 0
+            duplicate_lines = []
+            first_counts = defaultdict(int)
+            repeated_value_count = 0
+            repeated_value_lines = []
+            bad_count = 0
             bad_lines = []
             count = 0
             previous_end = reader.line_num
@@ -43,28 +55,33 @@ def main():
                 previous_end = reader.line_num
                 count += 1
                 if len(row) != len(header):
-                    bad_lines.append(line)
+                    bad_count += 1
+                    remember_line(bad_lines, line)
                 for index, value in enumerate(row[:len(header)]):
                     if value == '':
                         missing[index] += 1
                 row_key = tuple(row)
                 if row_key in seen_rows:
-                    duplicates.append(line)
+                    duplicate_count += 1
+                    remember_line(duplicate_lines, line)
                 else:
-                    seen_rows[row_key] = line
+                    seen_rows.add(row_key)
                 if row:
-                    first_values[row[0]].append(line)
-            repeated_values = [(value, lines) for value, lines in first_values.items() if len(lines) > 1]
+                    value = row[0]
+                    first_counts[value] += 1
+                    if first_counts[value] == 2:
+                        repeated_value_count += 1
+                    if first_counts[value] > 1:
+                        remember_line(repeated_value_lines, line)
             print(f'总行数（不含表头）：{count}')
             print(f'列数：{len(header)}')
             print('每列缺失值数量（仅统计空字符串）：')
             for index, name in enumerate(header):
                 print(f'  第 {index + 1} 列 {name}：{missing[index]}')
-            print(f'完全重复的行数：{len(duplicates)}；行号：{show_lines(duplicates)}')
-            duplicate_lines = sorted(line for _, lines in repeated_values for line in lines[1:])
-            print(f'第一列重复值个数（不同的值）：{len(repeated_values)}；重复行号：{show_lines(duplicate_lines)}')
-            print(f'列数与表头不一致的坏行数：{len(bad_lines)}；行号：{show_lines(bad_lines)}')
-            print('行号从文件第一行表头开始计数，每项最多显示 10 个行号。')
+            print(f'完全重复的行数：{duplicate_count}；行号：{show_lines(duplicate_lines)}')
+            print(f'第一列重复值个数（不同的值）：{repeated_value_count}；重复行号：{show_lines(repeated_value_lines)}')
+            print(f'列数与表头不一致的坏行数：{bad_count}；行号：{show_lines(bad_lines)}')
+            print(f'行号从文件第一行表头开始计数，每项最多显示 {MAX_LINES} 个行号。')
             return 0
     except (OSError, UnicodeError, csv.Error) as error:
         print(f'错误：{error}', file=sys.stderr)
