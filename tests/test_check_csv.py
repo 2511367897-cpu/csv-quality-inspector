@@ -44,4 +44,13 @@ class Checks(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('总行数（不含表头）：1',result.stdout)
 
+    def test_11_first_ten_physical_lines_and_full_counts(self):
+        data = b'id,name\n1,"A\nx"\n2,B\n2,C\n1,"A\nx"\n' + b'3\n' * 12
+        result = run_bytes(data)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertIn('完全重复的行数：12；行号：6, 9, 10, 11, 12, 13, 14, 15, 16, 17', lines)
+        self.assertIn('第一列重复值个数（不同的值）：3；重复行号：5, 6, 9, 10, 11, 12, 13, 14, 15, 16', lines)
+        self.assertIn('列数与表头不一致的坏行数：12；行号：8, 9, 10, 11, 12, 13, 14, 15, 16, 17', lines)
+
 if __name__ == '__main__': unittest.main(verbosity=2)
